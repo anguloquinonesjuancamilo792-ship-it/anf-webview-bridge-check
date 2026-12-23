@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ANF WebView Bridge Test</title>
+</head>
+<body>
+    <h2>ANF - Android WebView Diagnostic</h2>
+    <pre id="result">Inspeccionando...</pre>
+
+    <script>
+        const bridge = window.Android;
+
+        const methods = [
+            "checkoutReload",
+            "navigateNativeDeepLink",
+            "navigateOrderConfirmation",
+            "showOrderConfirmation"
+        ];
+
+        const output = [
+            "Origin: " + location.origin,
+            "Android object: " + typeof bridge,
+            ...methods.map(method =>
+                method + ": " + typeof bridge?.[method]
+            )
+        ];
+
+        document.getElementById("result").textContent =
+            output.join("\n");
+    </script>
+</body>
+</html>
