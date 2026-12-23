@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -7,7 +8,16 @@
 </head>
 <body>
     <h2>ANF - Android WebView Diagnostic</h2>
+
+    <h3>Diagnóstico del puente</h3>
     <pre id="result">Inspeccionando...</pre>
+
+    <h3>Prueba de ejecución</h3>
+    <button id="bridge-test">
+        Probar llamada al puente Android
+    </button>
+
+    <p id="bridge-result">Esperando prueba...</p>
 
     <script>
         const bridge = window.Android;
@@ -29,6 +39,33 @@
 
         document.getElementById("result").textContent =
             output.join("\n");
+
+        const result = document.getElementById("bridge-result");
+        const flag = "anf_bridge_reload_probe";
+
+        // Comprueba si la página regresó después de la recarga.
+        if (sessionStorage.getItem(flag) === "pending") {
+            result.textContent =
+                "La página se recargó después de invocar Android.checkoutReload().";
+
+            sessionStorage.removeItem(flag);
+        }
+
+        // Ejecuta únicamente el método inocuo de recarga.
+        document.getElementById("bridge-test").addEventListener("click", () => {
+            if (
+                !window.Android ||
+                typeof window.Android.checkoutReload !== "function"
+            ) {
+                result.textContent = "Puente Android no disponible.";
+                return;
+            }
+
+            sessionStorage.setItem(flag, "pending");
+            result.textContent = "Invocando método nativo...";
+
+            window.Android.checkoutReload();
+        });
     </script>
 </body>
 </html>
