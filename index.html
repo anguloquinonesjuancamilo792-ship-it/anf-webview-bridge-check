@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -6,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ANF WebView Bridge Test</title>
 </head>
+
 <body>
     <h2>ANF - Android WebView Diagnostic</h2>
 
@@ -19,7 +19,21 @@
 
     <p id="bridge-result">Esperando prueba...</p>
 
+    <hr>
+
+    <h3>HIP-019 - Prueba controlada de deserialización</h3>
+
+    <button id="hip019-json-probe">
+        Probar datos de confirmación sintéticos
+    </button>
+
+    <p id="hip019-json-result">Prueba pendiente.</p>
+
     <script>
+        // ==========================================
+        // 1. DIAGNÓSTICO DEL PUENTE ANDROID
+        // ==========================================
+
         const bridge = window.Android;
 
         const methods = [
@@ -29,7 +43,7 @@
             "showOrderConfirmation"
         ];
 
-        const output = [
+        const diagnosticOutput = [
             "Origin: " + location.origin,
             "Android object: " + typeof bridge,
             ...methods.map(method =>
@@ -38,34 +52,84 @@
         ];
 
         document.getElementById("result").textContent =
-            output.join("\n");
+            diagnosticOutput.join("\n");
 
-        const result = document.getElementById("bridge-result");
+
+        // ==========================================
+        // 2. PRUEBA DE RECARGA CHECKOUTRELOAD
+        // ==========================================
+
+        const reloadResult =
+            document.getElementById("bridge-result");
+
         const flag = "anf_bridge_reload_probe";
 
-        // Comprueba si la página regresó después de la recarga.
         if (sessionStorage.getItem(flag) === "pending") {
-            result.textContent =
+            reloadResult.textContent =
                 "La página se recargó después de invocar Android.checkoutReload().";
 
             sessionStorage.removeItem(flag);
         }
 
-        // Ejecuta únicamente el método inocuo de recarga.
-        document.getElementById("bridge-test").addEventListener("click", () => {
-            if (
-                !window.Android ||
-                typeof window.Android.checkoutReload !== "function"
-            ) {
-                result.textContent = "Puente Android no disponible.";
-                return;
-            }
+        document.getElementById("bridge-test")
+            .addEventListener("click", () => {
 
-            sessionStorage.setItem(flag, "pending");
-            result.textContent = "Invocando método nativo...";
+                if (
+                    !window.Android ||
+                    typeof window.Android.checkoutReload !== "function"
+                ) {
+                    reloadResult.textContent =
+                        "Puente Android no disponible.";
+                    return;
+                }
 
-            window.Android.checkoutReload();
-        });
+                sessionStorage.setItem(flag, "pending");
+
+                reloadResult.textContent =
+                    "Invocando método nativo...";
+
+                window.Android.checkoutReload();
+            });
+
+
+        // ==========================================
+        // 3. HIP-019: PRUEBA CONTROLADA
+        // ==========================================
+
+        (() => {
+            const button =
+                document.getElementById("hip019-json-probe");
+
+            const output =
+                document.getElementById("hip019-json-result");
+
+            const fakeOrderId =
+                "00000000-0000-4000-8000-000000000019";
+
+            const testArgument =
+                fakeOrderId +
+                '","subscriptionValues":{"bridge_probe":"n"},"orderId":"' +
+                fakeOrderId;
+
+            button.addEventListener("click", () => {
+
+                if (
+                    !window.Android ||
+                    typeof window.Android.showOrderConfirmation !== "function"
+                ) {
+                    output.textContent =
+                        "Puente Android no disponible.";
+                    return;
+                }
+
+                button.disabled = true;
+
+                output.textContent =
+                    "Invocando confirmación con identificador sintético y valor n.";
+
+                window.Android.showOrderConfirmation(testArgument);
+            });
+        })();
     </script>
 </body>
 </html>
