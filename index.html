@@ -4,37 +4,94 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ANF WebView Bridge Test</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 24px;
+            line-height: 1.5;
+        }
+
+        button {
+            padding: 12px 16px;
+            margin: 8px 0;
+            cursor: pointer;
+        }
+
+        pre {
+            padding: 12px;
+            background: #f1f1f1;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        section {
+            margin-bottom: 28px;
+        }
+    </style>
 </head>
 
 <body>
+
     <h2>ANF - Android WebView Diagnostic</h2>
 
-    <h3>Diagnóstico del puente</h3>
-    <pre id="result">Inspeccionando...</pre>
+    <!-- ====================================== -->
+    <!-- 1. DIAGNÓSTICO DEL PUENTE ANDROID      -->
+    <!-- ====================================== -->
 
-    <h3>Prueba de ejecución</h3>
-    <button id="bridge-test">
-        Probar llamada al puente Android
-    </button>
+    <section>
+        <h3>1. Diagnóstico del puente</h3>
 
-    <p id="bridge-result">Esperando prueba...</p>
+        <pre id="result">Inspeccionando...</pre>
+    </section>
 
-    <hr>
 
-    <h3>HIP-019 - Prueba controlada de deserialización</h3>
+    <!-- ====================================== -->
+    <!-- 2. PRUEBA DE RECARGA CHECKOUTRELOAD    -->
+    <!-- ====================================== -->
 
-    <button id="hip019-json-probe">
-        Probar datos de confirmación sintéticos
-    </button>
+    <section>
+        <h3>2. Prueba de ejecución del puente</h3>
 
-    <p id="hip019-json-result">Prueba pendiente.</p>
+        <button id="bridge-test">
+            Probar llamada al puente Android
+        </button>
+
+        <p id="bridge-result">Esperando prueba...</p>
+    </section>
+
+
+    <!-- ====================================== -->
+    <!-- 3. HIP-019: NAVEGACIÓN NATIVA          -->
+    <!-- ====================================== -->
+
+    <section>
+        <hr>
+
+        <h3>3. HIP-019 - Prueba de navegación nativa</h3>
+
+        <p>
+            Prueba controlada de invocación del administrador
+            de enlaces internos de Abercrombie.
+        </p>
+
+        <button id="home-probe">
+            Probar navegación nativa segura
+        </button>
+
+        <p id="home-result">Prueba pendiente.</p>
+    </section>
+
+
+    <!-- ====================================== -->
+    <!-- JAVASCRIPT                            -->
+    <!-- ====================================== -->
 
     <script>
-        // ==========================================
-        // 1. DIAGNÓSTICO DEL PUENTE ANDROID
-        // ==========================================
 
-        const bridge = window.Android;
+        // ======================================
+        // 1. DIAGNÓSTICO DEL PUENTE
+        // ======================================
 
         const methods = [
             "checkoutReload",
@@ -42,6 +99,8 @@
             "navigateOrderConfirmation",
             "showOrderConfirmation"
         ];
+
+        const bridge = window.Android;
 
         const diagnosticOutput = [
             "Origin: " + location.origin,
@@ -55,9 +114,9 @@
             diagnosticOutput.join("\n");
 
 
-        // ==========================================
-        // 2. PRUEBA DE RECARGA CHECKOUTRELOAD
-        // ==========================================
+        // ======================================
+        // 2. PRUEBA CHECKOUTRELOAD
+        // ======================================
 
         const reloadResult =
             document.getElementById("bridge-result");
@@ -65,6 +124,7 @@
         const flag = "anf_bridge_reload_probe";
 
         if (sessionStorage.getItem(flag) === "pending") {
+
             reloadResult.textContent =
                 "La página se recargó después de invocar Android.checkoutReload().";
 
@@ -74,62 +134,71 @@
         document.getElementById("bridge-test")
             .addEventListener("click", () => {
 
+                const android = window.Android;
+
                 if (
-                    !window.Android ||
-                    typeof window.Android.checkoutReload !== "function"
+                    !android ||
+                    typeof android.checkoutReload !== "function"
                 ) {
                     reloadResult.textContent =
                         "Puente Android no disponible.";
+
                     return;
                 }
 
                 sessionStorage.setItem(flag, "pending");
 
                 reloadResult.textContent =
-                    "Invocando método nativo...";
+                    "Invocando método nativo de recarga...";
 
-                window.Android.checkoutReload();
+                android.checkoutReload();
             });
 
 
-        // ==========================================
-        // 3. HIP-019: PRUEBA CONTROLADA
-        // ==========================================
+        // ======================================
+        // 3. HIP-019: NAVEGACIÓN NATIVA A HOME
+        // ======================================
 
-        (() => {
-            const button =
-                document.getElementById("hip019-json-probe");
+        const homeButton =
+            document.getElementById("home-probe");
 
-            const output =
-                document.getElementById("hip019-json-result");
+        const homeResult =
+            document.getElementById("home-result");
 
-            const fakeOrderId =
-                "00000000-0000-4000-8000-000000000019";
+        homeButton.addEventListener("click", () => {
 
-            const testArgument =
-                fakeOrderId +
-                '","subscriptionValues":{"bridge_probe":"n"},"orderId":"' +
-                fakeOrderId;
+            const android = window.Android;
 
-            button.addEventListener("click", () => {
+            if (
+                !android ||
+                typeof android.navigateNativeDeepLink !== "function"
+            ) {
+                homeResult.textContent =
+                    "El método navigateNativeDeepLink no está disponible.";
 
-                if (
-                    !window.Android ||
-                    typeof window.Android.showOrderConfirmation !== "function"
-                ) {
-                    output.textContent =
-                        "Puente Android no disponible.";
-                    return;
-                }
+                return;
+            }
 
-                button.disabled = true;
+            homeButton.disabled = true;
 
-                output.textContent =
-                    "Invocando confirmación con identificador sintético y valor n.";
+            homeResult.textContent =
+                "Invocando navegación nativa hacia Home...";
 
-                window.Android.showOrderConfirmation(testArgument);
-            });
-        })();
+            try {
+
+                android.navigateNativeDeepLink("://home");
+
+            } catch (error) {
+
+                homeResult.textContent =
+                    "Error al invocar el método: " + error.message;
+
+                homeButton.disabled = false;
+            }
+
+        });
+
     </script>
+
 </body>
 </html>
