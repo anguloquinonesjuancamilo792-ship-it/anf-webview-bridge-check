@@ -4,7 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ANF WebView Bridge Test - HIP-019</title>
+
+    <title>ANF WebView Diagnostic - HIP-019</title>
 
     <style>
         body {
@@ -12,15 +13,25 @@
             margin: 24px;
             line-height: 1.5;
             color: #222;
+            max-width: 850px;
+        }
+
+        h2, h3 {
+            margin-bottom: 10px;
         }
 
         button {
-            padding: 12px 16px;
-            margin: 8px 0;
+            display: block;
+            width: 100%;
+            max-width: 450px;
+            padding: 13px 16px;
+            margin: 10px 0;
             cursor: pointer;
             border: 1px solid #777;
-            border-radius: 5px;
+            border-radius: 6px;
             background: #f1f1f1;
+            color: #222;
+            font-size: 15px;
         }
 
         button:disabled {
@@ -29,21 +40,31 @@
         }
 
         pre {
-            padding: 12px;
+            padding: 14px;
             background: #f1f1f1;
             white-space: pre-wrap;
             overflow-wrap: anywhere;
-            border-radius: 5px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            font-size: 13px;
         }
 
         section {
-            margin-bottom: 28px;
+            margin-bottom: 30px;
+            padding-bottom: 18px;
+            border-bottom: 1px solid #ddd;
         }
 
         .status {
-            padding: 10px;
+            padding: 12px;
             background: #f5f5f5;
             border-left: 4px solid #777;
+            overflow-wrap: anywhere;
+        }
+
+        .note {
+            color: #555;
+            font-size: 13px;
         }
     </style>
 </head>
@@ -51,270 +72,496 @@
 <body>
 
     <h2>ANF - Android WebView Diagnostic</h2>
-    <p>Auditoría controlada - HIP-019</p>
+
+    <p>
+        Auditoría controlada - HIP-019
+        <br>
+        Android Bridge / Dynatrace MobileAgent / Geolocation
+    </p>
+
 
     <!-- ====================================== -->
-    <!-- 1. DIAGNÓSTICO DEL PUENTE ANDROID      -->
+    <!-- 1. DIAGNÓSTICO ANDROID BRIDGE          -->
     <!-- ====================================== -->
 
     <section>
-        <h3>1. Diagnóstico del puente</h3>
 
-        <pre id="result">Inspeccionando...</pre>
+        <h3>1. Diagnóstico del puente Android</h3>
+
+        <pre id="android-result">Inspeccionando...</pre>
+
     </section>
 
 
     <!-- ====================================== -->
-    <!-- 2. PRUEBA CHECKOUTRELOAD               -->
+    <!-- 2. DIAGNÓSTICO MOBILEAGENT             -->
     <!-- ====================================== -->
 
     <section>
-        <h3>2. Prueba de ejecución del puente</h3>
 
-        <button id="bridge-test">
-            Probar llamada al puente Android
+        <h3>2. Diagnóstico Dynatrace MobileAgent</h3>
+
+        <pre id="mobile-result">Inspeccionando...</pre>
+
+        <button id="mobile-read-button">
+            Consultar MobileAgent (solo lectura)
         </button>
 
-        <p id="bridge-result" class="status">
-            Esperando prueba...
+        <p id="mobile-read-result" class="status">
+            Consulta todavía no ejecutada.
         </p>
+
+        <p class="note">
+            Solo se consulta getUserPrivacyOptions().
+            No se modifican preferencias ni contadores.
+        </p>
+
     </section>
 
 
     <!-- ====================================== -->
-    <!-- 3. HIP-019: NAVEGACIÓN NATIVA          -->
+    <!-- 3. GEOLOCALIZACIÓN                     -->
     <!-- ====================================== -->
 
     <section>
-        <hr>
 
-        <h3>3. HIP-019 - Navegación nativa</h3>
+        <h3>3. Diagnóstico de geolocalización WebView</h3>
 
-        <p>
-            Prueba controlada de invocación del administrador
-            de enlaces internos de Abercrombie.
-        </p>
+        <pre id="geo-diagnostic">
+Esperando comprobación...
+        </pre>
 
-        <button id="home-probe">
-            Ejecutar navegación nativa manual
+        <button id="geo-button">
+            Comprobar acceso a geolocalización
         </button>
 
-        <p id="home-result" class="status">
+        <p id="geo-result" class="status">
             Prueba pendiente.
         </p>
+
+        <p class="note">
+            La prueba requiere una pulsación manual.
+            No muestra, almacena ni transmite coordenadas.
+            Solo informa si el navegador recibió una posición.
+        </p>
+
     </section>
 
 
     <!-- ====================================== -->
-    <!-- 4. JAVASCRIPT                         -->
+    <!-- 4. INFORMACIÓN DE EJECUCIÓN            -->
+    <!-- ====================================== -->
+
+    <section>
+
+        <h3>4. Información de ejecución</h3>
+
+        <pre id="environment-result"></pre>
+
+    </section>
+
+
+    <!-- ====================================== -->
+    <!-- 5. JAVASCRIPT                          -->
     <!-- ====================================== -->
 
     <script>
 
-        // ======================================
-        // CONFIGURACIÓN DE LA PRUEBA
-        // ======================================
-
-        const AUTO_HOME_PROBE = false;
-
-        const AUTO_HOME_DELAY_MS = 1200;
- 
-        const HOME_PROBE_FLAG = "anf_home_autoprobe_once_v2";
+        "use strict";
 
 
         // ======================================
-        // 1. DIAGNÓSTICO DEL PUENTE
+        // UTILIDADES
         // ======================================
 
-        const diagnosticOutput =
-            document.getElementById("result");
+        function display(elementId, message) {
 
-        const methods = [
-            "checkoutReload",
-            "navigateNativeDeepLink",
-            "navigateOrderConfirmation",
-            "showOrderConfirmation"
-        ];
+            const element = document.getElementById(elementId);
 
-        function inspectBridge() {
+            element.textContent = message;
+
+        }
+
+
+        function safeFormat(value) {
+
+            if (typeof value === "string") {
+
+                try {
+
+                    return JSON.stringify(
+                        JSON.parse(value),
+                        null,
+                        2
+                    );
+
+                } catch {
+
+                    return value.slice(0, 1000);
+
+                }
+
+            }
+
+            try {
+
+                const result = JSON.stringify(
+                    value,
+                    null,
+                    2
+                );
+
+                return result || String(value);
+
+            } catch {
+
+                return String(value);
+
+            }
+
+        }
+
+
+        // ======================================
+        // 1. ANDROID JAVASCRIPT INTERFACE
+        // ======================================
+
+        function inspectAndroidBridge() {
 
             const android = window.Android;
 
+            const methods = [
+                "checkoutReload",
+                "navigateNativeDeepLink",
+                "navigateOrderConfirmation",
+                "showOrderConfirmation"
+            ];
+
             const output = [
+
                 "Fecha: " + new Date().toISOString(),
+
                 "Origin: " + location.origin,
-                "URL: " + location.href,
+
                 "Android object: " + typeof android
+
             ];
 
             methods.forEach(function(method) {
 
-                let methodType = "undefined";
+                output.push(
+                    method + ": " +
+                    (android ? typeof android[method] : "undefined")
+                );
 
-                if (android) {
-                    methodType = typeof android[method];
-                }
-
-                output.push(method + ": " + methodType);
             });
 
-            diagnosticOutput.textContent =
-                output.join("\n");
-        }
-
-        inspectBridge();
-
-
-        // ======================================
-        // 2. PRUEBA CHECKOUTRELOAD
-        // ======================================
-
-        const reloadButton =
-            document.getElementById("bridge-test");
-
-        const reloadResult =
-            document.getElementById("bridge-result");
-
-        const reloadFlag =
-            "anf_bridge_reload_probe";
-
-        if (sessionStorage.getItem(reloadFlag) === "pending") {
-
-            reloadResult.textContent =
-                "Confirmado: la página se recargó después de invocar Android.checkoutReload().";
-
-            sessionStorage.removeItem(reloadFlag);
-        }
-
-        reloadButton.addEventListener("click", function() {
-
-            const android = window.Android;
-
-            if (
-                !android ||
-                typeof android.checkoutReload !== "function"
-            ) {
-                reloadResult.textContent =
-                    "El puente Android no está disponible.";
-
-                return;
-            }
-
-            sessionStorage.setItem(reloadFlag, "pending");
-
-            reloadResult.textContent =
-                "Invocando Android.checkoutReload()...";
-
-            try {
-
-                android.checkoutReload();
-
-            } catch (error) {
-
-                sessionStorage.removeItem(reloadFlag);
-
-                reloadResult.textContent =
-                    "Error: " + error.message;
-            }
-
-        });
-
-
-        // ======================================
-        // 3. HIP-019: NAVEGACIÓN NATIVA A HOME
-        // ======================================
-
-        const homeButton =
-            document.getElementById("home-probe");
-
-        const homeResult =
-            document.getElementById("home-result");
-
-
-        function runHomeProbe() {
-
-            const android = window.Android;
-
-            if (
-                !android ||
-                typeof android.navigateNativeDeepLink !== "function"
-            ) {
-
-                homeResult.textContent =
-                    "El método navigateNativeDeepLink no está disponible.";
-
-                return;
-            }
-
-            if (
-                sessionStorage.getItem(HOME_PROBE_FLAG) === "done"
-            ) {
-
-                homeResult.textContent =
-                    "La prueba de navegación ya se ejecutó en esta sesión.";
-
-                return;
-            }
-
-            sessionStorage.setItem(HOME_PROBE_FLAG, "done");
-
-            homeButton.disabled = true;
-
-            homeResult.textContent =
-                "Invocando navegación nativa hacia Home...";
-
-            try {
-
-                android.navigateNativeDeepLink("://home");
-
-            } catch (error) {
-
-                homeResult.textContent =
-                    "Error al invocar el método nativo: " +
-                    error.message;
-
-                homeButton.disabled = false;
-
-                sessionStorage.removeItem(HOME_PROBE_FLAG);
-            }
+            display(
+                "android-result",
+                output.join("\n")
+            );
 
         }
 
 
         // ======================================
-        // 4. EJECUCIÓN MANUAL
+        // 2. MOBILEAGENT
         // ======================================
 
-        homeButton.addEventListener("click", function() {
+        function inspectMobileAgent() {
 
-            runHomeProbe();
+            const mobileAgent = window.MobileAgent;
 
-        });
+            const methods = [
+                "getUserPrivacyOptions",
+                "applyUserPrivacyOptions",
+                "incrementActionCount"
+            ];
+
+            const output = [
+
+                "Fecha: " + new Date().toISOString(),
+
+                "Origin: " + location.origin,
+
+                "MobileAgent object: " + typeof mobileAgent
+
+            ];
+
+            methods.forEach(function(method) {
+
+                output.push(
+                    method + ": " +
+                    (
+                        mobileAgent
+                        ? typeof mobileAgent[method]
+                        : "undefined"
+                    )
+                );
+
+            });
+
+            output.push("");
+
+            output.push(
+                "Métodos modificadores: NO INVOCADOS"
+            );
+
+            display(
+                "mobile-result",
+                output.join("\n")
+            );
+
+        }
 
 
-        // ======================================
-        // 5. EJECUCIÓN AUTOMÁTICA
-        // ======================================
+        // Solo lectura: consulta de opciones de privacidad.
+        // Nunca modificar preferencias ni contadores.
 
-        if (AUTO_HOME_PROBE) {
+        document
+            .getElementById("mobile-read-button")
+            .addEventListener("click", function() {
 
-            window.addEventListener("load", function() {
+                const mobileAgent = window.MobileAgent;
+
+                const button = this;
 
                 if (
-                    sessionStorage.getItem(HOME_PROBE_FLAG) !== "done"
+                    !mobileAgent ||
+                    typeof mobileAgent.getUserPrivacyOptions !== "function"
                 ) {
 
-                    setTimeout(function() {
+                    display(
+                        "mobile-read-result",
+                        "MobileAgent no está disponible o no expone getUserPrivacyOptions()."
+                    );
 
-                        runHomeProbe();
-
-                    }, AUTO_HOME_DELAY_MS);
+                    return;
 
                 }
 
-            }, { once: true });
+                button.disabled = true;
+
+                display(
+                    "mobile-read-result",
+                    "Consultando método de solo lectura..."
+                );
+
+                try {
+
+                    const result =
+                        mobileAgent.getUserPrivacyOptions();
+
+                    display(
+                        "mobile-read-result",
+                        "Método ejecutado.\n\nResultado:\n" +
+                        safeFormat(result)
+                    );
+
+                } catch (error) {
+
+                    display(
+                        "mobile-read-result",
+                        "No se pudo completar la consulta.\n" +
+                        error.message
+                    );
+
+                } finally {
+
+                    button.disabled = false;
+
+                }
+
+        });
+
+
+        // ======================================
+        // 3. GEOLOCALIZACIÓN
+        // ======================================
+
+        async function inspectGeolocationPermission() {
+
+            const output = [];
+
+            output.push(
+                "navigator.geolocation: " +
+                typeof navigator.geolocation
+            );
+
+            if (navigator.permissions) {
+
+                try {
+
+                    const permission =
+                        await navigator.permissions.query({
+                            name: "geolocation"
+                        });
+
+                    output.push(
+                        "Geolocation permission: " +
+                        permission.state
+                    );
+
+                } catch {
+
+                    output.push(
+                        "Permissions API: no disponible para geolocation"
+                    );
+
+                }
+
+            } else {
+
+                output.push(
+                    "Permissions API: no disponible"
+                );
+
+            }
+
+            display(
+                "geo-diagnostic",
+                output.join("\n")
+            );
 
         }
+
+
+        document
+            .getElementById("geo-button")
+            .addEventListener("click", function() {
+
+                const button = this;
+
+                if (!navigator.geolocation) {
+
+                    display(
+                        "geo-result",
+                        "La API de geolocalización no está disponible."
+                    );
+
+                    return;
+
+                }
+
+                button.disabled = true;
+
+                display(
+                    "geo-result",
+                    "Solicitando comprobación de posición..."
+                );
+
+                navigator.geolocation.getCurrentPosition(
+
+                    function(position) {
+
+                        // No mostrar, almacenar ni transmitir
+                        // latitude, longitude o altitude.
+
+                        const accuracyAvailable =
+                            Number.isFinite(
+                                position.coords.accuracy
+                            );
+
+                        display(
+                            "geo-result",
+                            "RESULTADO POSITIVO:\n" +
+                            "El WebView recibió una posición.\n" +
+                            "Coordenadas: no mostradas.\n" +
+                            "Coordenadas: no almacenadas.\n" +
+                            "Coordenadas: no transmitidas.\n" +
+                            "Precisión disponible: " +
+                            (accuracyAvailable ? "sí" : "no")
+                        );
+
+                        button.disabled = false;
+
+                    },
+
+                    function(error) {
+
+                        const errors = {
+
+                            1: "Permiso denegado.",
+
+                            2: "Posición no disponible.",
+
+                            3: "Tiempo de espera agotado."
+
+                        };
+
+                        display(
+                            "geo-result",
+                            "RESULTADO NEGATIVO:\n" +
+                            (errors[error.code] ||
+                            "Error de geolocalización.") +
+                            "\nCódigo: " + error.code
+                        );
+
+                        button.disabled = false;
+
+                    },
+
+                    {
+                        enableHighAccuracy: false,
+                        timeout: 15000,
+                        maximumAge: 0
+                    }
+
+                );
+
+        });
+
+
+        // ======================================
+        // 4. ENTORNO
+        // ======================================
+
+        function inspectEnvironment() {
+
+            const output = [
+
+                "Fecha: " + new Date().toISOString(),
+
+                "URL: " + location.href,
+
+                "Origin: " + location.origin,
+
+                "Secure context: " +
+                (window.isSecureContext ? "yes" : "no"),
+
+                "User agent: " + navigator.userAgent,
+
+                "Document ready state: " +
+                document.readyState
+
+            ];
+
+            display(
+                "environment-result",
+                output.join("\n")
+            );
+
+        }
+
+
+        // ======================================
+        // 5. INICIALIZACIÓN
+        // ======================================
+
+        function initializeDiagnostic() {
+
+            inspectAndroidBridge();
+
+            inspectMobileAgent();
+
+            inspectGeolocationPermission();
+
+            inspectEnvironment();
+
+        }
+
+        initializeDiagnostic();
+
 
     </script>
 
